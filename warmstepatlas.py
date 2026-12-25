@@ -96,7 +96,8 @@ def analyze(data, base_dir):
         raise ValueError("need records")
     trace.sort(key=lambda r: r["step"])
     bad = sum(not r["pass"] for r in trace)
-    means = {str(k): sum(v) / len(v) for k, v in shift.items() if v}
+    # Keep offset scores stable across record order and Python versions.
+    means = {str(k): math.fsum(v) / len(v) for k, v in shift.items() if v}
     best = min(means, key=lambda k: (means[k], abs(int(k)))) if means else None
     return report(
         not bad,

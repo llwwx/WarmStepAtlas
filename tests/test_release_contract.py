@@ -20,6 +20,18 @@ def fixture(name):
 
 
 class ReleaseContract(unittest.TestCase):
+    def test_offset_scores_are_independent_of_record_order(self):
+        for name in ("clean", "flagged"):
+            payload = fixture(name)
+            expected = fixture(name + ".report")
+            records = payload["records"]
+            for split in range(len(records)):
+                with self.subTest(case=name, split=split):
+                    payload["records"] = records[split:] + records[:split]
+                    self.assertEqual(tool.analyze(payload, EXAMPLES), expected)
+                    payload["records"].reverse()
+                    self.assertEqual(tool.analyze(payload, EXAMPLES), expected)
+
     def test_records_changes_the_decision(self):
         payload = fixture("clean")
         original = tool.analyze(payload, EXAMPLES)
