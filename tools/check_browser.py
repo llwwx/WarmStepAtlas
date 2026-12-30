@@ -27,7 +27,7 @@ with sync_playwright() as p:
     )
     page = browser.new_page(viewport={"width": 1280, "height": 770})
     page.goto((root / "demo/index.html").as_uri())
-    for case, status in [("clean", "PASS"), ("flagged", "REVIEW")]:
+    for case, status in [("clean", "PASS"), ("flagged", "REVIEW"), ("resume", "REVIEW")]:
         page.locator("#" + case).click()
         data = json.loads((root / "examples" / (case + ".json")).read_text(encoding="utf8"))
         assert page.locator("#status").inner_text() == status

@@ -2,7 +2,7 @@
 
 <img src="assets/banner.zh-CN.svg" alt="WarmStepAtlas · 用实际更新序号核对学习率预热、衰减与恢复错位" width="100%">
 
-**用实际更新序号核对学习率预热、衰减与恢复错位**
+**区分正常续训与学习率预热意外从零重启。**
 
 <img src="assets/badges.zh-CN.svg" alt="Python 3.11+，零运行依赖，版本 0.1.0，Ruff 0.17.8，0BSD" height="22">
 
@@ -11,6 +11,44 @@
 [快速开始](#快速开始) · [集成示例](#集成示例) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [开发验证](#开发验证)
 
 </div>
+
+**一分钟试跑** · Python 3.11+ · 在仓库根目录运行 · 只需标准库
+
+训练从全局第 3 步恢复，接下来三次学习率应为 0.75、0.5、0.25。日志却是 0、0.5、1，恰好与初始预热一致。
+
+```bash
+python warmstepatlas.py examples/resume.json --json
+```
+
+[输入](examples/resume.json) → [完整报告](examples/resume.report.json)，`REVIEW`，退出码 `1`。
+
+输入
+
+```json
+{"peak":1,"floor":0,"warmup":2,"total":7,"decay":"linear","resume_step":3,"records":[{"step":0,"lr":0},{"step":1,"lr":0.5},{"step":2,"lr":1}]}
+```
+
+报告中的 `summary`
+
+```json
+{
+  "observations": 3,
+  "mismatches": 2,
+  "max_abs_error": 0.75,
+  "best_offset": "0",
+  "resume_step": 3,
+  "restart_mismatches": 0,
+  "matches_restart_only": true
+}
+```
+
+## 如何判断重启迹象
+
+将 `resume_step` 设为恢复后第一次更新对应的全局优化器步号。记录中的步号从局部 0 开始。全局步号为 `resume_step + step`，必须小于原始 `total`。保留原始峰值、预热长度、下限及衰减方式。明细同时保留局部和全局编号。
+
+只有全部观测都符合从零开始的调度，而且至少一条不符合续训调度时，`matches_restart_only` 才为真。恒定或稀疏日志可能同时符合两者，无法据此断定重启。最终判定始终以预期全局调度为准。日志已使用全局步号时省略该字段。
+
+在本地打开[交互示例](demo/index.html)，选择 **Resume** 即可修改输入并重算。
 
 ## 为什么用 WarmStepAtlas
 
@@ -44,7 +82,7 @@ warmstepatlas examples/flagged.json
 
 ## 工作原理
 
-声明 peak、floor、warmup、total 和 decay，按从零开始的实际优化器 step 比较 records 中的 lr。预热在 warmup 步达到峰值，容差为绝对差。
+声明 peak、floor、warmup、total 和 decay，按从零开始的实际优化器 step 比较 records 中的 lr，设置 resume_step 时输入为恢复后的局部编号。预热在 warmup 步达到峰值，容差为绝对差。
 
 ## 集成示例
 

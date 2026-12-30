@@ -1,0 +1,22 @@
+{
+  "peak": 1,
+  "floor": 0,
+  "warmup": 2,
+  "total": 7,
+  "decay": "linear",
+  "resume_step": 3,
+  "records": [
+    {
+      "step": 0,
+      "lr": 0
+    },
+    {
+      "step": 1,
+      "lr": 0.5
+    },
+    {
+      "step": 2,
+      "lr": 1
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""Local-first project analysis and CLI."""
+"""Catch scheduler off-by-one and restart errors."""
 
 from __future__ import annotations
 
@@ -43,6 +43,13 @@ def _object(pairs):
     return result
 
 
+def _finite_float(value):
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError(f"number out of range: {value}")
+    return parsed
+
+
 def _constant(value):
     raise ValueError(f"invalid JSON constant: {value}")
 
@@ -76,11 +83,14 @@ def analyze(data, base_dir):
             a = (1 - math.cos(math.pi * a)) / 2
         return peak - (peak - floor) * a
 
+    resume = integer(data.get("resume_step", 0), 0, total - 1)
+    restart_mismatches = 0
     seen = set()
     trace = []
     shift = {-1: [], 0: [], 1: []}
     for r in rows(data, "records"):
-        s = integer(r["step"], 0, total - 1)
+        local = integer(r["step"], 0, total - 1 - resume)
+        s = local + resume
         lr = num(r["lr"])
         if s in seen or lr < 0:
             raise ValueError("invalid or repeated step")
@@ -89,6 +99,10 @@ def analyze(data, base_dir):
         trace.append(
             {"step": s, "observed": lr, "expected": e, "error": lr - e, "pass": abs(lr - e) <= tol}
         )
+        if "resume_step" in data:
+            restarted = expected(local)
+            trace[-1].update(local_step=local, restart_expected=restarted)
+            restart_mismatches += abs(lr - restarted) > tol
         if 0 < s < total - 1:
             for k in shift:
                 shift[k].append(abs(lr - expected(s + k)))
@@ -99,7 +113,7 @@ def analyze(data, base_dir):
     # Keep offset scores stable across record order and Python versions.
     means = {str(k): math.fsum(v) / len(v) for k, v in shift.items() if v}
     best = min(means, key=lambda k: (means[k], abs(int(k)))) if means else None
-    return report(
+    result = report(
         not bad,
         {
             "observations": len(trace),
@@ -109,6 +123,13 @@ def analyze(data, base_dir):
         },
         {"trace": trace, "interior_mae_by_offset": means},
     )
+    if "resume_step" in data:
+        result["summary"].update(
+            resume_step=resume,
+            restart_mismatches=restart_mismatches,
+            matches_restart_only=bool(bad and not restart_mismatches),
+        )
+    return result
 
 
 def main(argv=None):
@@ -122,12 +143,13 @@ def main(argv=None):
             ns.input.read_text(encoding="utf-8"),
             object_pairs_hook=_object,
             parse_constant=_constant,
+            parse_float=_finite_float,
         )
         if not isinstance(data, dict):
             raise ValueError("input must be JSON object")
         result = analyze(data, ns.input.parent)
         rendered = json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2)
-    except (ValueError, KeyError, TypeError, OverflowError, OSError) as exc:
+    except (ValueError, KeyError, TypeError, ArithmeticError, OSError, RecursionError) as exc:
         print(f"input error: {exc}", file=sys.stderr)
         return 2
     if ns.json:

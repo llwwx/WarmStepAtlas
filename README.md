@@ -2,7 +2,7 @@
 
 <img src="assets/banner.svg" alt="WarmStepAtlas · Catch scheduler off-by-one and restart errors." width="100%">
 
-**Catch scheduler off-by-one and restart errors.**
+**Distinguish a resumed learning-rate schedule from a warmup that restarted at zero.**
 
 <img src="assets/badges.svg" alt="Python 3.11+, no dependencies, v0.1.0, Ruff 0.17.8, 0BSD" height="22">
 
@@ -11,6 +11,44 @@
 [Quick start](#quick-start) · [Integration](#integration) · [Input and output](#input-and-output) · [CLI reference](#cli-reference) · [Development](#development)
 
 </div>
+
+**One-minute check** · Python 3.11+ · Run from the checkout · Standard library only
+
+Training resumes at global step 3. The next three rates should be 0.75, 0.5 and 0.25. The log instead contains 0, 0.5 and 1, exactly the original warmup sequence.
+
+```bash
+python warmstepatlas.py examples/resume.json --json
+```
+
+[Input](examples/resume.json) → [Full report](examples/resume.report.json) · `REVIEW` · exit `1`.
+
+Input
+
+```json
+{"peak":1,"floor":0,"warmup":2,"total":7,"decay":"linear","resume_step":3,"records":[{"step":0,"lr":0},{"step":1,"lr":0.5},{"step":2,"lr":1}]}
+```
+
+Reported `summary`
+
+```json
+{
+  "observations": 3,
+  "mismatches": 2,
+  "max_abs_error": 0.75,
+  "best_offset": "0",
+  "resume_step": 3,
+  "restart_mismatches": 0,
+  "matches_restart_only": true
+}
+```
+
+## How to interpret a restart match
+
+Set `resume_step` to the global optimizer step of the first local update. Each record uses a zero-based local step. The global step is `resume_step + step` and must be below the original `total`. Keep the original peak, warmup, floor and decay. The trace includes both local and global step numbers.
+
+`matches_restart_only` is true when all logged rates fit a schedule starting at zero but at least one misses the resumed schedule. Constant or sparse logs may fit both and cannot diagnose a restart. The decision always tests the intended global schedule. Omit the option for logs already using global steps.
+
+Open the [interactive demo](demo/index.html) locally and select **Resume** to edit and rerun this case.
 
 ## Why WarmStepAtlas?
 
@@ -87,7 +125,7 @@ warmstepatlas examples/clean.json --json > report.json
 
 ## Input and output
 
-peak, floor, warmup, total; decay=cosine/linear/constant; records: unique global optimizer step (zero-based) and lr; tolerance optional absolute. Warmup starts at zero and reaches peak at step warmup; decay reaches floor at total-1.
+peak, floor, warmup, total; decay=cosine/linear/constant; records: unique optimizer step (global by default, local with `resume_step`) and lr; tolerance optional absolute. Warmup starts at zero and reaches peak at step warmup; decay reaches floor at total-1.
 
 The table describes [clean.json](examples/clean.json) and [flagged.json](examples/flagged.json). Counts in parentheses give collection sizes. A dash marks an omitted field.
 
