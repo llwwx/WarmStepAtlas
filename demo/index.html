@@ -1,5 +1,193 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WarmStep Atlas</title><style>
-:root{font-family:Inter,system-ui,sans-serif;background:#0f1626;color:#eaf1fb;color-scheme:dark}*{box-sizing:border-box}body{margin:0}main{max-width:1200px;margin:auto;padding:32px 24px 50px}.eyebrow{letter-spacing:.22em;text-transform:uppercase;font-size:11px;color:#87a8cb}h1{font-size:clamp(30px,4vw,49px);margin:8px 0;letter-spacing:-.04em}header p{color:#afbed0;max-width:720px}section.layout{display:grid;grid-template-columns:400px 1fr;gap:18px;margin-top:28px}.panel{border:1px solid #34465f;border-radius:16px;padding:20px;background:#1a273b;box-shadow:0 8px 28px #080c173c}h2{margin:0 0 12px;font-size:18px}textarea{width:100%;min-height:345px;border-radius:9px;padding:12px;font:13px/1.5 ui-monospace,monospace;background:#0d1728;color:#e2edf9;border:1px solid #415672;resize:vertical;white-space:pre}button{background:#6ddbc9;color:#0c2230;font-weight:700;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;font-size:14px}button.secondary{background:#2c3d55;color:#ecf5ff}button:focus-visible,textarea:focus-visible{outline:2px solid #bfe9ff;outline-offset:2px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.pill{display:inline-block;padding:6px 12px;border-radius:99px;background:#153e39;color:#83ead4;font-size:12px;font-weight:bold}.warn{background:#522d27;color:#ffbb9f}.cards{display:flex;gap:10px;flex-wrap:wrap;margin:17px 0}.card{background:#0f1b2d;border:1px solid #30445d;border-radius:10px;padding:12px;min-width:120px;flex:1}.card small{display:block;color:#9cb0c8;font-size:11px;text-transform:uppercase}.card b{font:clamp(16px,1.55vw,22px) ui-monospace,monospace;display:block;margin:6px 0 0}.chart{background:#0e192b;border-radius:12px;padding:12px}.chart svg{width:100%;height:auto;display:block}.out{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#bccde0}footer{margin-top:20px;color:#9bb0c8;font-size:12px}@media(max-width:850px){section.layout{grid-template-columns:1fr}.panel{padding:16px}}</style><main><header><div class="eyebrow">Open source • offline training diagnostics</div><h1>WarmStep Atlas</h1><p>Compare the applied learning rate with the declared schedule. Diagnose resume and update-index shifts from your telemetry.</p></header><section class="layout"><div class="panel"><h2>Input JSON</h2><label for="input" class="eyebrow">Edit locally</label><textarea id="input" spellcheck="false"></textarea><div class="actions"><button id="run">Analyze</button><button id="clean" class="secondary">Clean fixture</button><button id="flagged" class="secondary">Flagged fixture</button><button id="resume" class="secondary">Resume</button></div></div><div class="panel"><h2>Results <span id="status" class="pill" role="status">Ready</span></h2><div class="cards" id="metrics"></div><div id="chart" class="chart"></div><details><summary>Diagnostic JSON</summary><pre class="out" id="output"></pre></details></div></section><footer>Runs entirely in your browser. Synthetic fixtures mirror the Python package. No telemetry, APIs or external packages.</footer></main><script>const fixtures={"resume":{"peak":1,"floor":0,"warmup":2,"total":7,"decay":"linear","resume_step":3,"records":[{"step":0,"lr":0},{"step":1,"lr":0.5},{"step":2,"lr":1}]},"clean": {"peak": 0.01, "floor": 0, "warmup": 2, "total": 7, "decay": "linear", "records": [{"step": 0, "lr": 0}, {"step": 1, "lr": 0.005}, {"step": 2, "lr": 0.01}, {"step": 3, "lr": 0.0075}, {"step": 4, "lr": 0.005}, {"step": 5, "lr": 0.0025}, {"step": 6, "lr": 0}]}, "flagged": {"peak": 0.01, "floor": 0, "warmup": 2, "total": 7, "decay": "linear", "records": [{"step": 0, "lr": 0.005}, {"step": 1, "lr": 0.01}, {"step": 2, "lr": 0.0075}, {"step": 3, "lr": 0.005}, {"step": 4, "lr": 0.0025}, {"step": 5, "lr": 0}]}};
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WarmStepAtlas · Compare expected and observed learning rates at each optimizer update.</title>
+<style>
+:root{--bg:#211b36; --surface:#2c2346; --ink:#fcf0e2; --muted:#cfc6df; --line:#59486c; --primary:#8be7d2; --on:#19292a; --warning:#ffb580; --accent:#c6b2ff; --code:#1a152b; --focus:#e0d972;--curve:20px;--radius:9px}
+
+*{box-sizing:border-box}
+html{font:16px/1.5 "Segoe UI",Arial,"Microsoft YaHei",sans-serif;font-synthesis:none}
+body{margin:0;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:auto;padding:26px 36px 38px}
+h1,h2,h3,p,pre{margin:0}
+h1{font-size:clamp(25px,3.25vw,39px);line-height:1.12;letter-spacing:-1.55px;font-weight:700}
+h2{font-size:21px;line-height:1.25;letter-spacing:-.5px}
+h3{font-size:16px;line-height:1.35}
+small{font-size:13px;color:var(--muted)}
+.muted,footer,.sub{color:var(--muted)}
+.sub{font-size:15px;margin-top:7px}
+.row,header,.bar,.inline,.tight{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.row,header,.bar{justify-content:space-between}
+.tight{gap:8px}
+.brand{display:flex;gap:17px;align-items:center}
+.brand svg{width:49px;height:49px;flex:none;color:var(--primary)}
+header{margin-bottom:24px}
+.bar{margin-bottom:16px}
+.brand>div,.row>*,.workspace>*,.columns>*,.metrics>*,.brand{min-width:0}
+a{color:inherit;text-decoration-color:var(--line);text-underline-offset:4px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,.pill{border:1px solid var(--line);background:var(--surface);padding:8px 15px;border-radius:var(--radius);font-size:14px;line-height:1.4;min-height:38px}
+button,select,summary,input[type=range]{cursor:pointer}
+button{font-weight:600;letter-spacing:-.15px;transition:background-color .15s,border-color .15s}
+button:hover,select:hover{border-color:var(--primary)}
+button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],.primary{color:var(--on);background:var(--primary);border-color:var(--primary)}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+select{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+select option{background:var(--surface);color:var(--ink)}
+input[type=range]{width:100%;margin:5px 0;accent-color:var(--primary)}
+input[type=number]{min-width:0;border:1px solid var(--line);background:var(--surface);padding:7px 12px;border-radius:var(--radius);max-width:100%}
+.pill,.label{font:600 12px/1.35 Consolas,"Liberation Mono","Microsoft YaHei",monospace;letter-spacing:.8px}
+.label{text-transform:uppercase;color:var(--muted)}
+.pill{color:var(--primary);display:inline-flex;gap:9px;align-items:center;justify-content:center}
+.pill:before{content:"";display:block;width:8px;height:8px;background:currentColor;border-radius:50%}
+.pill.warn,.warning{color:var(--warning)}
+.pill.draft{color:var(--muted)}
+.panel{border:1px solid var(--line);border-radius:var(--curve);background:var(--surface);padding:23px}
+.workspace{display:grid;gap:16px;grid-template-columns:minmax(0,1.78fr) minmax(298px,1fr);margin-top:14px}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;border-top:1px solid var(--line);margin-top:28px;padding-top:26px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:14px;margin:0 0 16px}
+.metric{font-size:14px;padding:6px 0 6px 16px;border-left:2px solid var(--line);overflow-wrap:anywhere}
+.metric b,.metric small{display:block}
+.metric b{font-size:24px;line-height:1.28;letter-spacing:-.6px}
+.mono,code,pre,textarea{font-family:Consolas,"Liberation Mono","Microsoft YaHei",monospace}
+.chart{overflow-wrap:anywhere}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart svg text{font:12px Consolas,"Liberation Mono","Microsoft YaHei",monospace;fill:var(--muted)}
+.chart p,.hint{font-size:14px}
+.chart h2,.section-title{margin-bottom:15px}
+.rule{height:1px;background:var(--line);margin:17px 0}
+.big{font-size:clamp(30px,4vw,47px);font-weight:680;line-height:1.1;letter-spacing:-1.4px}
+.accent{color:var(--primary)}
+.lilac{color:var(--accent)}
+.legend{font-size:13px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:3px}
+.track{height:9px;background:var(--line);border-radius:99px;overflow:hidden;display:flex}
+.track i{height:100%;display:block;background:var(--primary)}
+#insight{font-size:15px;line-height:1.5;border-left:3px solid var(--primary);padding:4px 14px;margin:18px 0 0;overflow-wrap:anywhere}
+#insight.warn{border-color:var(--warning)}
+#insight:empty,.chart:empty,.metrics:empty,.panel:empty{display:none}
+.error{line-height:1.6;color:var(--warning);white-space:pre-wrap;overflow-wrap:anywhere}
+textarea,pre{display:block;margin:12px 0 0;width:100%;height:280px;border:1px solid var(--line);border-radius:var(--radius);padding:15px;overflow:auto;font-size:14px;line-height:1.55;tab-size:2;background:var(--code);color:var(--ink)}
+textarea{resize:vertical;min-height:145px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{font-size:18px;font-weight:640;padding:6px 0}
+footer{font-size:13px;padding-top:18px}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ main{padding:21px 21px 29px}
+ .workspace,.columns{grid-template-columns:1fr}
+ .metrics{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+ .panel{padding:20px}
+ header{align-items:flex-start;gap:13px}
+ .brand{flex:1;align-items:flex-start;gap:12px}
+ .brand svg{width:37px;height:37px}
+ h1{font-size:29px}
+ .sub{font-size:14px}
+}
+@media(max-width:540px){
+ main{padding:17px 14px 25px}
+ h1{font-size:clamp(19px,5.7vw,27px);letter-spacing:-.65px}
+ header{position:relative;margin-bottom:18px}
+ .brand{display:block}
+ .brand svg{width:31px;height:31px;margin:0 0 9px}
+ .lang{position:absolute;top:0;right:0}
+ button,select,.pill{padding:8px 12px;font-size:13px}
+ .pill{min-height:30px;padding:5px 9px;font-size:12px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .metric{padding:2px 0 2px 11px}
+ .metric b{font-size:21px}
+ .panel{padding:16px}
+ .workspace,.columns{gap:13px}
+ h2{font-size:19px}
+ .bar{gap:11px}
+ .tight{gap:6px}
+ .row{gap:10px}
+ .columns{padding-top:17px;margin-top:16px}
+ textarea,pre{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+:root{color-scheme:dark;--curve:14px;--radius:10px}
+body{background:radial-gradient(ellipse at 0 0,#49336799,transparent 44%),radial-gradient(ellipse at 99% 78%,#77425150,transparent 47%),var(--bg)}
+header{margin-bottom:17px}
+h1{letter-spacing:-1.2px}
+.bar{margin-bottom:14px}
+#chart{background:linear-gradient(120deg,#302348,#28213f)}
+#side{background:var(--code)}
+.workspace{grid-template-columns:minmax(318px,1fr) minmax(0,1.88fr);margin:0}
+#chart{grid-column:2;grid-row:1}
+#side{grid-column:1;grid-row:1;border:1px solid #735979}
+#side .nav-steps{display:flex;gap:5px;align-items:center}
+.nav-steps button{padding:4px 10px;min-height:36px;border-radius:8px;font-family:Consolas,monospace}
+#side .picker{gap:5px}
+#side .picker label{font-size:11px}
+.panel{padding:18px 21px}
+#view{display:grid;grid-template-columns:minmax(0,1fr)}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 14px}
+.metric{border:0;padding:0;border-bottom:2px solid var(--line);padding-bottom:6px}
+.metric:nth-child(2){border-color:var(--warning)}
+.metric:nth-child(4){border-color:var(--accent)}
+.metric{padding-block:1px}
+#chart .row{margin-bottom:8px}
+#side .picker{margin-bottom:18px}
+#side .picker select{font-family:Consolas,monospace;color:var(--warning);font-size:18px;padding:4px 9px}
+#side p{margin-top:12px}
+#side .pair{border-bottom:1px solid var(--line);padding:9px 0;font-size:14px;gap:6px}
+#side .pair b{font-size:20px}
+#insight{margin-top:11px}
+.legend{margin-top:8px}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.panel{padding:16px}#chart,#side{grid-column:auto;grid-row:auto}}
+@media(max-width:600px){.metrics{grid-template-columns:1fr 1fr}}
+
+</style>
+</head>
+<body class="schedule">
+<main>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 39L19 9 44 37" stroke="var(--primary)" stroke-width="4"/><path d="M19 39 44 9" stroke="var(--warning)" stroke-width="4"/><circle cx="32" cy="23" r="5" fill="var(--bg)" stroke="var(--accent)"/></svg>
+      <div><h1>WarmStepAtlas</h1><p class="sub" data-en="Compare expected and observed learning rates at each optimizer update." data-cn="逐步对照优化器更新时的预期学习率与实际记录。"></p></div>
+    </div>
+    <button type="button" class="lang" id="lang" data-en="简体中文" data-cn="English"></button>
+  </header>
+  <div class="bar">
+    <div class="tight" role="group" id="choices">
+      <button type="button" id="resume" data-en="Resume" data-cn="断点续训"></button>
+      <button type="button" id="clean" data-en="Clean" data-cn="通过样例"></button>
+      <button type="button" id="flagged" data-en="Flagged" data-cn="待复核样例"></button>
+    </div>
+    <span id="status" role="status" class="pill"></span>
+  </div>
+  <p class="warning hint" id="draft" data-en="Showing previous results. Analyze to update." data-cn="正在显示上次结果，重新分析可更新。" hidden></p>
+  <section id="view">
+    <div id="metrics" class="metrics"></div>
+    <div class="workspace">
+      <div class="chart panel" id="chart"></div>
+      <div class="chart panel" id="side"></div>
+    </div>
+    <p id="insight" role="status"></p>
+  </section>
+  <section class="columns">
+    <div>
+      <div class="row">
+        <h2><label for="input" data-en="Input JSON" data-cn="JSON 输入"></label></h2>
+        <button type="button" class="primary" id="run" data-en="Analyze" data-cn="重新分析"></button>
+      </div>
+      <textarea id="input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" translate="no"></textarea>
+    </div>
+    <details open>
+      <summary data-en="Diagnostic JSON" data-cn="JSON 诊断报告"></summary>
+      <pre tabindex="0" id="output"></pre>
+    </details>
+  </section>
+  <footer data-en="Local browser analysis · Try a fixture or edit the JSON. Your input stays on this page." data-cn="纯本地浏览器分析 · 可选择样例或编辑 JSON，输入只保留在当前页面。"></footer>
+</main>
+<script>
+const fixtures={"resume":{"peak":1,"floor":0,"warmup":2,"total":7,"decay":"linear","resume_step":3,"records":[{"step":0,"lr":0},{"step":1,"lr":0.5},{"step":2,"lr":1}]},"clean": {"peak": 0.01, "floor": 0, "warmup": 2, "total": 7, "decay": "linear", "records": [{"step": 0, "lr": 0}, {"step": 1, "lr": 0.005}, {"step": 2, "lr": 0.01}, {"step": 3, "lr": 0.0075}, {"step": 4, "lr": 0.005}, {"step": 5, "lr": 0.0025}, {"step": 6, "lr": 0}]}, "flagged": {"peak": 0.01, "floor": 0, "warmup": 2, "total": 7, "decay": "linear", "records": [{"step": 0, "lr": 0.005}, {"step": 1, "lr": 0.01}, {"step": 2, "lr": 0.0075}, {"step": 3, "lr": 0.005}, {"step": 4, "lr": 0.0025}, {"step": 5, "lr": 0}]}};
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 function analyze(d){
@@ -22,21 +210,280 @@ function analyze(d){
  if(resumed)Object.assign(result.summary,{resume_step:resume,restart_mismatches:restartErrors,matches_restart_only:!!bad&&!restartErrors});
  return result;
 }
-function plot(r){return lines(r.details.trace,"step",["expected","observed"],["#70d7c6","#f2bb80"],"Optimizer update","learning rate");}
 
-function lines(rows,xkey,keys,colors,xlabel,ylabel){
- let xs=rows.map(r=>r[xkey]),ys=rows.flatMap(r=>keys.map(k=>r[k]));let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);if(x1===x0)x1=x0+1;if(y1===y0)y1=y0+1;
- const xp=x=>80+(x-x0)/(x1-x0)*490,yp=y=>35+(y1-y)/(y1-y0)*210;
- let body='<text x="80" y="17" fill="#aabed5" font-size="13">'+ylabel+'</text>';
- for(let i=0;i<5;i++){let y=35+210*i/4;body+='<path d="M80 '+y+'H570" stroke="#33455d"/><text x="72" y="'+(y+4)+'" text-anchor="end" fill="#aabed5" font-size="11">'+Number((y1-(y1-y0)*i/4).toPrecision(3))+'</text>';}
- keys.forEach((k,i)=>{const points=rows.map(r=>xp(r[xkey])+","+yp(r[k]));body+='<polyline fill="none" stroke="'+colors[i]+'" stroke-width="3" points="'+points.join(" ")+'"/>';for(const r of rows)if(rows.length<=100)body+='<circle cx="'+xp(r[xkey])+'" cy="'+yp(r[k])+'" r="3.5" fill="'+colors[i]+'"/>';});
- for(let i=0;i<3;i++)body+='<text x="'+(80+490*i/2)+'" y="265" text-anchor="middle" fill="#aabed5" font-size="12">'+Number((x0+(x1-x0)*i/2).toPrecision(5))+'</text>';
- return '<svg viewBox="0 0 610 300" aria-label="'+ylabel+' chart">'+body+'<text x="325" y="292" text-anchor="middle" fill="#aabed5" font-size="12">'+xlabel+'</text></svg>'+keys.map((k,i)=>'<small style="color:'+colors[i]+'">● '+k+'</small>').join(" &nbsp; ");
+const initial = "resume";
+
+window.analyze = analyze;
+const by = id => document.getElementById(id);
+const field = by("input");
+const chart = by("chart"), side = by("side"), metrics = by("metrics");
+const signal = by("status"), report = by("output");
+let zh = location.hash === "#zh-CN";
+let source = null, result = null, fixture = initial, edited = false;
+let selection = null, message = "";
+const t = (en, cn) => zh ? cn : en;
+const num = n => typeof n === "number" ? (Number.isSafeInteger(n) ? String(n) : String(Number(n.toPrecision(5)))) : n == null ? "—" : String(n);
+const pct = n => n == null ? "—" : num(n * 100) + "%";
+const compact = (text, count = 25) => {
+  const s = Array.from(String(text));
+  return s.length > count ? s.slice(0, count - 1).join("") + "…" : s.join("");
+};
+function node(parent, tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  parent.append(el);
+  return el;
+}
+function label(parent, text) {return node(parent, "span", "label", text);}
+function heading(parent, text) {return node(parent, "h2", "", text);}
+function rule(parent) {return node(parent, "div", "rule");}
+function row(parent, cls = "") {return node(parent, "div", "row " + cls);}
+function button(parent, text, fn, pressed) {
+  const el = node(parent, "button", "", text);
+  el.type = "button";
+  if (pressed != null) el.setAttribute("aria-pressed", String(pressed));
+  el.onclick = fn;
+  return el;
+}
+function metric(name, value, cls = "") {
+  const box = node(metrics, "div", "metric");
+  node(box, "small", "", name);
+  node(box, "b", cls, value);
+}
+function insight(text, warn = !result.ok) {
+  by("insight").textContent = text;
+  by("insight").className = warn ? "warn" : "";
+}
+function localize() {
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  for (const el of document.querySelectorAll("[data-en]")) {
+    el.textContent = t(el.dataset.en, el.dataset.cn);
+  }
+  by("choices").setAttribute("aria-label", t("Choose an example", "选择样例"));
+  by("lang").setAttribute("aria-label", t("切换到中文", "Switch to English"));
+}
+function render() {
+  localize();
+  for (const el of by("choices").children) {
+    el.setAttribute("aria-pressed", String(el.id === fixture && !edited));
+  }
+  chart.replaceChildren();
+  side.replaceChildren();
+  metrics.replaceChildren();
+  by("insight").textContent = "";
+  by("draft").hidden = !edited;
+  by("view").inert = edited;
+  if (result) {
+    signal.className = result.ok ? "pill" : "pill warn";
+    signal.textContent = result.ok ? "PASS" : "REVIEW";
+    report.textContent = JSON.stringify(result, null, 2);
+    present(source, result);
+  } else {
+    signal.className = "pill warn";
+    signal.textContent = "INVALID INPUT";
+    heading(chart, t("Check the JSON input", "请检查 JSON 输入"));
+    node(chart, "p", "error", message);
+    report.textContent = "";
+  }
+  if (edited) {
+    signal.className = "pill draft";
+    signal.textContent = t("EDITING", "编辑中");
+  }
+}
+function run() {
+  selection = null;
+  edited = false;
+  try {
+    source = JSON.parse(field.value);
+    result = analyze(source);
+    message = "";
+  } catch (error) {
+    source = result = null;
+    message = error.message;
+  }
+  render();
+}
+function load(id) {
+  fixture = id;
+  field.value = JSON.stringify(fixtures[id], null, 2);
+  run();
+}
+function update(key, value) {
+  const modified = {...source};
+  modified[key] = value;
+  field.value = JSON.stringify(modified, null, 2);
+  fixture = "";
+  run();
+}
+function inspect(value, focusId) {
+  selection = value;
+  render();
+  if (focusId && by(focusId)) by(focusId).focus({preventScroll: true});
+}
+by("lang").onclick = () => { zh = !zh; render(); };
+by("run").onclick = () => { run(); by("status").scrollIntoView({block: "nearest"}); };
+for (const el of by("choices").children) el.onclick = () => load(el.id);
+field.addEventListener("input", () => {
+  if (edited) return;
+  fixture = "";
+  edited = true;
+  signal.className = "pill draft";
+  signal.textContent = t("EDITING", "编辑中");
+  by("draft").hidden = false;
+  by("view").inert = true;
+  for (const el of by("choices").children) el.setAttribute("aria-pressed", "false");
+});
+
+
+function picker(parent, id, title, labels, active, handler) {
+  const control = row(parent, "picker");
+  const caption = node(control, "label", "label", title);
+  caption.htmlFor = id;
+  const sel = node(control, "select");
+  sel.id = id;
+  for (let i = 0; i < labels.length; i++) {
+    const opt = node(sel, "option", "", labels[i]);
+    opt.value = String(i);
+  }
+  sel.selectedIndex = active;
+  sel.onchange = () => handler(sel.selectedIndex);
+  return sel;
 }
 
-window.analyze=analyze;
-const field=document.getElementById("input"),status=document.getElementById("status"),metrics=document.getElementById("metrics"),chart=document.getElementById("chart"),output=document.getElementById("output");
-function run(){try{const r=analyze(JSON.parse(field.value));status.textContent=r.ok?"PASS":"REVIEW";status.className=r.ok?"pill":"pill warn";metrics.replaceChildren();for(const [k,v] of Object.entries(r.summary)){const card=document.createElement("div");card.className="card";const label=document.createElement("small");label.textContent=k.replaceAll("_"," ");const val=document.createElement("b");val.textContent=typeof v==="number"?Number(v.toPrecision(5)):v;if(v===null)val.textContent="—";card.append(label,val);metrics.append(card);}chart.innerHTML=plot(r);output.textContent=JSON.stringify(r,null,2);}catch(e){status.className="pill warn";status.textContent="INVALID INPUT";metrics.replaceChildren();chart.textContent=e.message;output.textContent="";}}
-function load(k){field.value=JSON.stringify(fixtures[k],null,2);run();}
-document.getElementById("run").onclick=run;document.getElementById("clean").onclick=()=>load("clean");document.getElementById("flagged").onclick=()=>load("flagged");document.getElementById("resume").onclick=()=>load("resume");load("clean");
-</script></html>
+function shape(parent, name, attrs, txt) {
+  const obj = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attrs)) obj.setAttribute(key, String(value));
+  if (txt != null) obj.textContent = txt;
+  parent.append(obj);
+  return obj;
+}
+function vector(container, width, height, title) {
+  return shape(container, "svg", {viewBox:"0 0 " + width + " " + height,role:"img","aria-label":title});
+}
+function text(svg, x, y, value, align = "middle") {
+  return shape(svg, "text", {x,y,"text-anchor":align}, value);
+}
+function stroke(svg, x1, y1, x2, y2, color = "var(--line)", width = 1) {
+  return shape(svg, "line", {x1,y1,x2,y2,stroke:color,"stroke-width":width});
+}
+function legend(parent, items) {
+  const el = node(parent, "div", "legend");
+  for (const [title,color] of items) {
+    const item = node(el, "span");
+    node(item, "i", "dot").style.background = color;
+    node(item, "span", "", title);
+  }
+}
+
+function linesChart(parent, rows, xKey, series, xLabel, alt, chosen, normalized = false) {
+  const W = Math.max(220, Math.floor(parent.clientWidth - 2 * parseFloat(getComputedStyle(parent).paddingInlineStart)));
+  const H = W < 480 ? 185 : 219;
+  const left = W < 400 ? 56 : 64, right = W - 28, bottom = H - 47, top = 15;
+  const svg = vector(parent, W, H, alt);
+  let lo = Infinity, hi = -Infinity, ymin = Infinity, ymax = -Infinity;
+  for (const sample of rows) {
+    lo = Math.min(lo, sample[xKey]); hi = Math.max(hi, sample[xKey]);
+    for (const [key] of series) {
+      const y = sample[key];
+      if (y != null) {ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);}
+    }
+  }
+  if (normalized || !Number.isFinite(ymin)) { ymin = 0; ymax = 1; }
+  if (ymin === ymax) {const pad = Math.abs(ymin) * 0.08 || 1; ymin -= pad; ymax += pad;}
+  const xp = x => lo === hi ? (left + right) / 2 : left + ((x - lo) / (hi - lo)) * (right - left);
+  const yp = y => bottom - ((y - ymin) / (ymax - ymin)) * (bottom - top);
+  const count = W < 450 ? 3 : 4;
+  for (let j = 0; j <= count; j++) {
+    const f = j / count, y = bottom - f * (bottom - top);
+    stroke(svg, left, y, right, y);
+    text(svg, left - 8, y + 4, normalized ? pct(Number(f.toFixed(2))) : Number((ymin * (1-f) + ymax*f).toPrecision(3)), "end");
+  }
+  let lastX = -Infinity;
+  const last = rows[rows.length - 1];
+  for (const entry of rows) {
+    const x = xp(entry[xKey]);
+    if ((x - lastX >= 65 && right - x >= 59) || entry === last) {
+      text(svg, x, bottom + 20, num(entry[xKey]));
+      lastX = x;
+    }
+  }
+  text(svg, (left + right) / 2, H - 2, xLabel);
+  if (chosen != null) {
+    const x = xp(chosen);
+    stroke(svg, x, top - 8, x, bottom + 4, "var(--muted)", 1.5).setAttribute("stroke-dasharray", "4 5");
+  }
+  for (const [key, name, color, dashed] of series) {
+    let path = "", move = true;
+    for (const entry of rows) {
+      if (entry[key] == null) {move = true;continue;}
+      const x = xp(entry[xKey]), y = yp(entry[key]);
+      path += (move ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+      move = false;
+    }
+    shape(svg, "path", {d:path,stroke:color,fill:"none","stroke-width":2.6,"stroke-dasharray":dashed?"5 4":"none","stroke-linejoin":"round","stroke-linecap":"round"});
+    for (const entry of rows) {
+      if (entry[key] == null || (rows.length > 55 && entry[xKey] !== chosen)) continue;
+      const dot = shape(svg, "circle", {cx:xp(entry[xKey]),cy:yp(entry[key]),r:entry[xKey]===chosen?5:3.3,fill:color,stroke:"var(--surface)","stroke-width":1.5});
+      shape(dot, "title", {}, name + " · " + entry[xKey] + " → " + num(entry[key]));
+    }
+  }
+  legend(parent, series.map(([,name,color]) => [name,color]));
+}
+
+
+function present(d, r) {
+  const s = r.summary, trace = r.details.trace;
+  const index = selection ?? Math.max(0, trace.findIndex(x=>!x.pass));
+  const selected = trace[index];
+  const top = row(chart);
+  node(top,"h2","",t("Learning rate","学习率"));
+  label(top, d.decay + "  /  " + s.observations + t(" updates"," 次更新"));
+  const series = [
+    ["expected",t("Expected","计划值"),"var(--primary)"],
+    ["observed",t("Observed","日志值"),"var(--warning)",true]
+  ];
+  linesChart(chart, trace, "step", series,t("Global update","全局更新步"),t("Scheduled and observed learning rates","预期与实际学习率"),selected.step);
+  const point = picker(side, "update", t("Inspect update","查看更新步"),trace.map(row=>"#" + row.step),index,i=>inspect(i,"update"));
+  const nav = node(point.parentNode, "div", "nav-steps");
+  const prev = button(nav,"←",() => inspect(index - 1,"update"));
+  prev.disabled = index < 1;
+  prev.setAttribute("aria-label",t("Previous logged step","上一个记录步"));
+  nav.append(point);
+  const next = button(nav,"→",() => inspect(index + 1,"update"));
+  next.disabled = index === trace.length - 1;
+  next.setAttribute("aria-label",t("Next logged step","下一个记录步"));
+  function detail(name, value, cls="") {
+    const el = row(side,"pair");
+    node(el, "span","muted",name);
+    node(el, "b", "mono " + cls, num(value));
+  }
+  detail(t("Expected","预期"),selected.expected,"accent");
+  detail(t("Observed","实际"),selected.observed,"warning");
+  if ("restart_expected" in selected) detail(t("Restart reference","重启参照"),selected.restart_expected,"lilac");
+  detail(t("Signed error","带符号误差"),selected.error);
+  node(side,"p",selected.pass?"accent":"warning",selected.pass?t("Within tolerance","在容差内"):t("Outside tolerance","超出容差"));
+  metric(t("Observations","观测步数"),s.observations);
+  metric(t("Mismatches","不符步数"),s.mismatches,s.mismatches?"warning":"accent");
+  metric(t("Max absolute error","最大绝对误差"),num(s.max_abs_error));
+  if ("resume_step" in s) metric(t("Resume step","恢复步数"),s.resume_step);
+  else metric(t("Best tested offset","最优候选偏移"),s.best_offset ?? "—");
+  if (s.matches_restart_only) {
+    insight(t("The log matches a restart. Check whether the scheduler state was restored.","日志符合重新启动的计划。请检查调度器状态是否已恢复。"));
+  } else if (s.mismatches > 0) {
+    insight(t("Inspect the first mismatch and confirm how the optimizer counts updates.","先查看首个不符的步数，再核对优化器更新计数方式。"));
+  } else {
+    insight(t("All logged updates agree with the schedule within tolerance.","所有日志更新步都在预期容差内。"));
+  }
+}
+
+
+let width = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (width !== window.innerWidth) { width = window.innerWidth; render(); }
+});
+load(initial);
+
+</script>
+</body>
+</html>

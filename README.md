@@ -1,26 +1,33 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="WarmStepAtlas · Catch scheduler off-by-one and restart errors." width="100%">
-
-**Distinguish a resumed learning-rate schedule from a warmup that restarted at zero.**
-
-<img src="assets/badges.svg" alt="Python 3.11+, no dependencies, v0.1.0, Ruff 0.17.8, 0BSD" height="22">
-
 **English** · [简体中文](README.zh-CN.md) · [Actions](https://github.com/llwwx/WarmStepAtlas/actions/workflows/ci.yml)
 
-[Quick start](#quick-start) · [Integration](#integration) · [Input and output](#input-and-output) · [CLI reference](#cli-reference) · [Development](#development)
+<img src="assets/banner.svg" alt="WarmStepAtlas · Resume or restart?" width="100%">
+
+**Compare logged learning rates with warmup and decay schedules to detect step shifts or an unintended restart after resuming training.**
+
+[Interactive demo](#interactive-demo) · [Quick start](#quick-start) · [Integration](#integration) · [Input and output](#input-and-output) · [CLI reference](#cli-reference) · [Development](#development)
 
 </div>
 
-**One-minute check** · Python 3.11+ · Run from the checkout · Standard library only
+## One-minute demo
 
 Training resumes at global step 3. The next three rates should be 0.75, 0.5 and 0.25. The log instead contains 0, 0.5 and 1, exactly the original warmup sequence.
+
+From the checkout with Python 3.11 or later
 
 ```bash
 python warmstepatlas.py examples/resume.json --json
 ```
 
 [Input](examples/resume.json) → [Full report](examples/resume.report.json) · `REVIEW` · exit `1`.
+
+<img src="assets/concept.svg" alt="At global steps 3, 4 and 5 the logged rates rise from 0 to 1. The resumed schedule should decay from 0.75 to 0.25." width="100%">
+
+> Check the restored scheduler state. The three observed rates match restarting from local step 0, while two disagree with the resumed schedule.
+
+<details>
+<summary>Inspect the JSON example</summary>
 
 Input
 
@@ -42,13 +49,23 @@ Reported `summary`
 }
 ```
 
+</details>
+
 ## How to interpret a restart match
 
 Set `resume_step` to the global optimizer step of the first local update. Each record uses a zero-based local step. The global step is `resume_step + step` and must be below the original `total`. Keep the original peak, warmup, floor and decay. The trace includes both local and global step numbers.
 
 `matches_restart_only` is true when all logged rates fit a schedule starting at zero but at least one misses the resumed schedule. Constant or sparse logs may fit both and cannot diagnose a restart. The decision always tests the intended global schedule. Omit the option for logs already using global steps.
 
-Open the [interactive demo](demo/index.html) locally and select **Resume** to edit and rerun this case.
+## Interactive demo
+
+Open [demo/index.html](demo/index.html) locally. The **Resume** example loads first.
+
+Select global step 4, then 5. Only the middle point agrees with both the resumed schedule and a restart.
+
+<img src="assets/browser.png" alt="Compare expected and observed learning rates at each optimizer update." width="100%">
+
+[Watch the walkthrough](assets/walkthrough.mp4) · 13.5 seconds, silent with English captions.
 
 ## Why WarmStepAtlas?
 
@@ -56,13 +73,13 @@ Open the [interactive demo](demo/index.html) locally and select **Resume** to ed
 - A resumed run shifts the schedule.
 - The logged rate belongs to the next step.
 
-<img src="assets/concept.svg" alt="Compare clean and flagged examples · mismatches" width="100%">
+## How it works
+
+Compare each logged optimizer-update index with an explicit linear warmup and cosine/linear/constant decay. Differentiate a systematic one-update shift from individual discrepancies.
 
 ## Quick start
 
-[Watch the walkthrough](assets/walkthrough.mp4) · 13.5 seconds, silent with English captions.
-
-Open [demo/index.html](demo/index.html) locally in your browser. Select either fixture or edit the input.
+You can also open [demo/index.html](demo/index.html), choose any of the three examples or edit the JSON, then select **Analyze**.
 
 Run the script directly from the checkout with **Python 3.11+**. The runtime uses only the standard library.
 
@@ -78,11 +95,7 @@ The next command intentionally exits with code 1. Inspect the report to see why 
 warmstepatlas examples/flagged.json
 ```
 
-<img src="assets/demo.svg" alt="WarmStepAtlas terminal output for both fixtures, exit codes 0 and 1" width="100%">
-
-## How it works
-
-Compare each logged optimizer-update index with an explicit linear warmup and cosine/linear/constant decay. Differentiate a systematic one-update shift from individual discrepancies.
+<img src="assets/demo.svg" alt="WarmStepAtlas terminal runs, clean.json exits 0 and flagged.json exits 1" width="100%">
 
 ## Integration
 
@@ -172,6 +185,8 @@ Logs must use the LR actually applied before each optimizer update. Does not ass
 [PyTorch optimizer and scheduler documentation](https://docs.pytorch.org/docs/stable/optim.html). A scheduler produces rates; this package checks the applied-rate trace against an explicitly selected reference.
 
 ## Development
+
+<img src="assets/badges.svg" alt="Python 3.11+, standard library, v0.1.0, 0BSD" width="490">
 
 The [workflow](.github/workflows/ci.yml) checks Python 3.11 and 3.12 on Linux, Windows and macOS. In a fresh environment, run these commands from the repository root in Bash.
 

@@ -1,26 +1,33 @@
 <div align="center">
 
-<img src="assets/banner.zh-CN.svg" alt="WarmStepAtlas · 用实际更新序号核对学习率预热、衰减与恢复错位" width="100%">
-
-**区分正常续训与学习率预热意外从零重启。**
-
-<img src="assets/badges.zh-CN.svg" alt="Python 3.11+，零运行依赖，版本 0.1.0，Ruff 0.17.8，0BSD" height="22">
-
 [English](README.md) · **简体中文** · [持续集成](https://github.com/llwwx/WarmStepAtlas/actions/workflows/ci.yml)
 
-[快速开始](#快速开始) · [集成示例](#集成示例) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [开发验证](#开发验证)
+<img src="assets/banner.zh-CN.svg" alt="WarmStepAtlas · 从断点续训，还是重新开始？" width="100%">
+
+**用预热与衰减计划核对学习率日志，定位步数偏移或恢复训练时的意外重启。**
+
+[交互演示](#交互演示) · [快速开始](#快速开始) · [集成示例](#集成示例) · [输入与输出](#输入与输出) · [命令行参考](#命令行参考) · [开发验证](#开发验证)
 
 </div>
 
-**一分钟试跑** · Python 3.11+ · 在仓库根目录运行 · 只需标准库
+## 一分钟试跑
 
 训练从全局第 3 步恢复，接下来三次学习率应为 0.75、0.5、0.25。日志却是 0、0.5、1，恰好与初始预热一致。
+
+在仓库根目录用 Python 3.11 或更高版本运行
 
 ```bash
 python warmstepatlas.py examples/resume.json --json
 ```
 
 [输入](examples/resume.json) → [完整报告](examples/resume.report.json)，`REVIEW`，退出码 `1`。
+
+<img src="assets/concept.zh-CN.svg" alt="全局第 3、4、5 步的日志学习率从 0 升到 1，续训计划却应从 0.75 降到 0.25。" width="100%">
+
+> 检查调度器状态是否已恢复。三条日志都符合从局部第 0 步重新开始的结果，其中两条和续训计划不符。
+
+<details>
+<summary>查看 JSON 示例</summary>
 
 输入
 
@@ -42,13 +49,23 @@ python warmstepatlas.py examples/resume.json --json
 }
 ```
 
+</details>
+
 ## 如何判断重启迹象
 
 将 `resume_step` 设为恢复后第一次更新对应的全局优化器步号。记录中的步号从局部 0 开始。全局步号为 `resume_step + step`，必须小于原始 `total`。保留原始峰值、预热长度、下限及衰减方式。明细同时保留局部和全局编号。
 
 只有全部观测都符合从零开始的调度，而且至少一条不符合续训调度时，`matches_restart_only` 才为真。恒定或稀疏日志可能同时符合两者，无法据此断定重启。最终判定始终以预期全局调度为准。日志已使用全局步号时省略该字段。
 
-在本地打开[交互示例](demo/index.html)，选择 **Resume** 即可修改输入并重算。
+## 交互演示
+
+在本地打开 [demo/index.html](demo/index.html)，点击右上角的 **简体中文**。页面默认载入 **断点续训** 样例。
+
+依次选择全局步 4 和 5。只有中间这一点同时符合续训计划和重启计划。
+
+<img src="assets/browser.png" alt="逐步对照优化器更新时的预期学习率与实际记录。" width="100%">
+
+[观看中文演示](assets/walkthrough.zh-CN.mp4) · 13.5 秒，无声，中文字幕。
 
 ## 为什么用 WarmStepAtlas
 
@@ -56,13 +73,13 @@ python warmstepatlas.py examples/resume.json --json
 - 恢复训练后调度错位。
 - 日志记录了下一步的学习率。
 
-<img src="assets/concept.zh-CN.svg" alt="通过与复核样例的字段对照 · mismatches" width="100%">
+## 工作原理
+
+按优化器更新步号，逐条将日志中的学习率与指定的线性预热和衰减曲线比较。检查整段序列是否统一提前或滞后一步，区分系统性错位和局部偏差。
 
 ## 快速开始
 
-[观看中文演示](assets/walkthrough.zh-CN.mp4) · 13.5 秒，无声，中文字幕。
-
-下载仓库后，在浏览器中打开 [demo/index.html](demo/index.html)，可选择内置样例或直接修改输入。
+也可以打开 [demo/index.html](demo/index.html)，切换到中文后任选三组样例之一，或编辑 JSON 并点击 **重新分析**。
 
 在仓库根目录使用 **Python 3.11 或更高版本** 即可运行，只需标准库。
 
@@ -78,11 +95,7 @@ warmstepatlas examples/clean.json --json
 warmstepatlas examples/flagged.json
 ```
 
-<img src="assets/demo.zh-CN.svg" alt="WarmStepAtlas 两组示例的终端输出及退出码 0 和 1" width="100%">
-
-## 工作原理
-
-按优化器更新步号，逐条将日志中的学习率与指定的线性预热和衰减曲线比较。检查整段序列是否统一提前或滞后一步，区分系统性错位和局部偏差。
+<img src="assets/demo.zh-CN.svg" alt="WarmStepAtlas 终端实录，clean.json 退出码 0，flagged.json 退出码 1" width="100%">
 
 ## 集成示例
 
@@ -172,6 +185,8 @@ warmstepatlas [-h] [--version] [--json] input
 [PyTorch 优化器与调度器文档](https://docs.pytorch.org/docs/stable/optim.html)介绍了如何生成学习率序列。WarmStepAtlas 使用明确指定的参考调度，核对每次优化器更新实际采用的学习率。
 
 ## 开发验证
+
+<img src="assets/badges.zh-CN.svg" alt="Python 3.11+，仅用标准库，版本 0.1.0，0BSD" width="490">
 
 仓库的[工作流](.github/workflows/ci.yml)覆盖 Linux、Windows、macOS 和 Python 3.11、3.12。可在干净的环境中从仓库根目录用 Bash 复核。
 
