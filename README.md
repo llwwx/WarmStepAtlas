@@ -125,7 +125,7 @@ warmstepatlas examples/clean.json --json > report.json
 
 ## Input and output
 
-peak, floor, warmup, total; decay=cosine/linear/constant; records: unique optimizer step (global by default, local with `resume_step`) and lr; tolerance optional absolute. Warmup starts at zero and reaches peak at step warmup; decay reaches floor at total-1.
+peak, floor, warmup, total; decay=cosine/linear/constant; records: unique optimizer step (global by default, local with `resume_step`) and lr; tolerance optional absolute. With positive warmup, the rate starts at zero and reaches `peak` at step `warmup`. Cosine and linear decay reach `floor` at `total - 1`.
 
 The table describes [clean.json](examples/clean.json) and [flagged.json](examples/flagged.json). Counts in parentheses give collection sizes. A dash marks an omitted field.
 

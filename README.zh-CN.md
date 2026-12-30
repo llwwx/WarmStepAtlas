@@ -82,7 +82,7 @@ warmstepatlas examples/flagged.json
 
 ## 工作原理
 
-声明 peak、floor、warmup、total 和 decay，按从零开始的实际优化器 step 比较 records 中的 lr，设置 resume_step 时输入为恢复后的局部编号。预热在 warmup 步达到峰值，容差为绝对差。
+按优化器更新步号，逐条将日志中的学习率与指定的线性预热和衰减曲线比较。检查整段序列是否统一提前或滞后一步，区分系统性错位和局部偏差。
 
 ## 集成示例
 
@@ -125,7 +125,7 @@ warmstepatlas examples/clean.json --json > report.json
 
 ## 输入与输出
 
-输入为 UTF-8 JSON 对象。各字段的约束见上方工作原理。
+`records` 的每项包含唯一的优化器更新步号 `step` 和实际学习率 `lr`。默认使用全局步号，设置 `resume_step` 后改用局部步号。`decay` 可选 `cosine`、`linear` 或 `constant`。`tolerance` 表示允许的绝对误差。
 
 下表列出 [clean.json](examples/clean.json) 和 [flagged.json](examples/flagged.json) 的字段。括号内为集合大小，横线表示该样例未提供此字段。
 
@@ -165,7 +165,11 @@ warmstepatlas [-h] [--version] [--json] input
 
 ## 适用范围与限制
 
-请记录每次更新实际使用的值，不能假设框架的调用顺序。
+记录每次更新前实际采用的学习率，不假定框架的调度器调用顺序。启用预热时从零开始，在 `warmup` 步达到 `peak`。线性与余弦衰减在 `total - 1` 步达到 `floor`，恒定调度忽略 `floor`。
+
+## 相关接口
+
+[PyTorch 优化器与调度器文档](https://docs.pytorch.org/docs/stable/optim.html)介绍了如何生成学习率序列。WarmStepAtlas 使用明确指定的参考调度，核对每次优化器更新实际采用的学习率。
 
 ## 开发验证
 
